@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кнопка для бота</title>
+<style>
+body{font:18px -apple-system,sans-serif;background:#111;color:#fff;padding:24px 16px;max-width:460px;margin:0 auto}
+input,button{width:100%;box-sizing:border-box;font-size:18px;padding:16px;border-radius:12px;border:0;margin-top:14px}
+button{background:#e60033;color:#fff;font-weight:700}
+#out{margin-top:18px;line-height:1.5}
+small{color:#999;display:block;margin-top:24px}
+</style></head><body>
+<h2>Кнопка «открыть»</h2>
+<p>1. Напишите своему боту «привет».<br>2. Вставьте токен сюда.<br>3. Нажмите красную кнопку.</p>
+<input id="t" type="password" placeholder="Вставьте токен" autocomplete="off" autocapitalize="off" autocorrect="off">
+<button id="go">Получить кнопку</button>
+<div id="out"></div>
+<small>Токен не сохраняется и отправляется только в Telegram (api.telegram.org).</small>
+<script>
+const APP = 'https://t.me/for_you_heart_7391_bot/love';
+const out = document.getElementById('out');
+const say = t => out.textContent = t;
+document.getElementById('go').onclick = async () => {
+  const m = document.getElementById('t').value.match(/\d{6,}:[\w-]{30,}/);
+  if (!m) return say('❌ Это не похоже на токен. Скопируйте из BotFather длинную строку с двоеточием.');
+  const api = async (method, body) => (await fetch(`https://api.telegram.org/bot${m[0]}/${method}`,
+    body ? {method:'POST', body:new URLSearchParams(body)} : undefined)).json();
+  say('⏳ Подождите...');
+  try {
+    const up = await api('getUpdates');
+    if (!up.ok) return say(up.error_code === 401 ? '❌ Токен не подходит. Возьмите самый новый из BotFather.' : '❌ ' + up.description);
+    const msg = up.result.map(u => u.message).filter(x => x && x.chat.type === 'private').pop();
+    if (!msg) return say('❌ Напишите своему боту «привет» и нажмите кнопку ещё раз.');
+    const res = await api('sendMessage', {chat_id: msg.chat.id, parse_mode: 'HTML', text: '<b><i>кое-что важное 🤍</i></b>',
+      reply_markup: JSON.stringify({inline_keyboard: [[{text: 'открыть', url: APP}]]})});
+    say(res.ok ? '✅ Готово! Откройте чат своего бота: там сообщение с кнопкой. Перешлите его.' : '❌ ' + res.description);
+  } catch (e) { say('❌ Нет связи с Telegram. Проверьте интернет или включите другую сеть.'); }
+};
+</script></body></html>
