@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Кое-что важное</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:'Fira Mono',ui-monospace,Menlo,monospace;color:#fff}
+#app{position:relative;width:min(100vw,62vh);height:100%;margin:0 auto;--u:calc(min(100vw,62vh)/576)}
+#term{position:absolute;left:calc(30*var(--u));top:37%;right:0;transition:opacity .7s;cursor:pointer}
+#sys{color:#e0294f;font-size:calc(19.5*var(--u));text-shadow:0 0 8px #e0294f88;white-space:nowrap;min-height:1.3em}
+#st{font-size:calc(19.5*var(--u));font-weight:700;margin-top:calc(14*var(--u))}
+#ok{color:#4ade80;text-shadow:0 0 8px #4ade8088}
+.later{opacity:0;transition:opacity .8s;pointer-events:none}
+.show{opacity:1;pointer-events:auto}
+#msg{font-style:italic;font-size:calc(19.3*var(--u));margin-top:calc(44*var(--u));white-space:nowrap}
+button{display:flex;align-items:center;gap:calc(17*var(--u));margin-top:calc(22*var(--u));height:calc(58*var(--u));padding:0 calc(36*var(--u)) 0 calc(30*var(--u));background:#900022;border:1px solid #e0294f;color:#fff;font:700 calc(17*var(--u)) 'Fira Mono',monospace;letter-spacing:.06em;animation:pulse 2.4s ease-in-out infinite}
+button svg{width:calc(22*var(--u));height:calc(22*var(--u))}
+@keyframes pulse{50%{background:#e60033;box-shadow:0 0 22px #e6003388}}
+#hint{color:#999;font-size:calc(14.5*var(--u));margin-top:calc(30*var(--u))}
+#heart{position:absolute;inset:0}
+.w{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:Arial,Helvetica,sans-serif;font-weight:700;color:#fff;opacity:0;transition:opacity .35s,color .8s}
+.w.on{opacity:1}
+.w.red{color:#e8353c}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="term">
+    <div id="sys"></div>
+    <div id="st">[status] <span id="ok"></span></div>
+    <div class="later" id="more">
+      <div id="msg"></div>
+      <button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span id="btn"></span></button>
+      <div id="hint">(или просто нажми в любом месте)</div>
+    </div>
+  </div>
+  <div id="heart"></div>
+</div>
+<audio id="music" src="music.mp3" loop preload="auto"></audio>
+<script>
+// ===== МЕНЯЙТЕ ЗДЕСЬ =====
+const SYSTEM = '[system] Initializing heart.PROTOCOL_v2.0...';
+const MESSAGE = '> Секретное сообщение для тебя, открой его';
+const BUTTON = 'СЕКРЕТНОЕ СООБЩЕНИЕ';
+const WORDS = ['Я тебя люблю','I love you','Te amo','Ti amo','Je t\'aime','Ich liebe dich','Eu te amo','Seni seviyorum','Я тебе кохаю','Kocham cię','Ik hou van jou','Jag älskar dig','Σ\' αγαπώ','Anh yêu em','Aku cinta kamu','愛してる','我爱你','사랑해','ฉันรักเธอ','मैं तुमसे प्यार करता हूँ'];
+const HEART_SECONDS = 11;   // за сколько секунд собирается сердце
+// =========================
+
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#000000'); tg.setBackgroundColor('#000000'); } catch(e){} }
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+$('msg').textContent = MESSAGE; $('btn').textContent = BUTTON;
+
+(async () => {
+  await wait(600);
+  for (const c of SYSTEM) { $('sys').textContent += c; await wait(60); }
+  await wait(300); $('ok').textContent = 'READY';
+  await wait(700); $('more').classList.add('show');
+})();
+
+// Строки сердца: [y, [левый край, правый край], ...] в координатах 576×912
+const ROWS = [
+ [257,[85,218],[367,497]],[277,[63,243],[337,522]],[297,[40,258],[322,538]],[317,[28,270],[308,551]],
+ [338,[16,282],[304,562]],[358,[18,568]],[378,[16,568]],[398,[14,566]],[418,[24,250],[360,560]],
+ [438,[34,196],[372,548]],[459,[44,176],[364,536]],[479,[62,210],[388,524]],[499,[76,212],[378,507]],
+ [519,[96,182],[366,488]],[539,[117,197],[348,468]],[559,[137,215],[380,446]],[579,[158,230],[326,423]],
+ [599,[180,311],[332,402]],[620,[204,379]],[640,[226,357]],[660,[243,338]],[680,[268,314]],[700,[270,312]]];
+
+let started = false;
+async function start() {
+  if (started || !$('more').classList.contains('show')) return;
+  started = true;
+  $('music').play().catch(()=>{});
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+  $('term').style.opacity = 0;
+  await wait(900); $('term').remove();
+  build();
+}
+document.addEventListener('click', start);
+
+function build() {
+  const box = $('heart'), u = box.clientWidth / 576, offY = box.clientHeight/2 - 478*u;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const width = (t, s) => { ctx.font = `700 ${s}px Arial`; return ctx.measureText(t).width; };
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let last = '';
+  const items = [];
+  for (const [y, ...parts] of ROWS) for (const [a, b] of parts) {
+    const row = []; let used = 0; const room = b - a, gap = 11;
+    for (let i = 0; i < 80; i++) {
+      const t = WORDS[rnd() * WORDS.length | 0], s = 9.5 + rnd() * 4.5, w = width(t, s);
+      if (t === last || used + w + (row.length ? gap : 0) > room) continue;
+      used += w + (row.length ? gap : 0); row.push({t, s, w}); last = t;
+    }
+    if (!row.length) row.push({t:'사랑해', s:10, w:width('사랑해',10)});
+    const sum = row.reduce((n, o) => n + o.w, 0);
+    const space = row.length > 1 ? (room - sum) / (row.length - 1) : 0;
+    let x = row.length > 1 ? a : a + (room - sum) / 2;
+    for (const o of row) { items.push({...o, x: x + o.w/2, y}); x += o.w + space; }
+  }
+  // порядок появления: сначала контур, потом середина
+  const edge = new Set();
+  const inner = [], right = [], left = [];
+  for (const [y] of ROWS) {
+    const r = items.filter(o => o.y === y);
+    const R = r.filter(o => o.x > 288), L = r.filter(o => o.x <= 288);
+    if (R.length) { if (y < 345) inner.push(R[0]); right.push(R[R.length-1]); }
+    if (L.length) left.unshift(L[0]);
+  }
+  const order = [];
+  for (const o of [...inner, ...right, ...left]) if (!edge.has(o)) { edge.add(o); order.push(o); }
+  const rest = items.filter(o => !edge.has(o)).map(o => [rnd(), o]).sort((p,q) => p[0]-q[0]).map(p => p[1]);
+  order.push(...rest);
+
+  const step = HEART_SECONDS * 1000 / order.length;
+  order.forEach((o, i) => {
+    const e = document.createElement('div');
+    e.className = 'w'; e.textContent = o.t;
+    e.style.cssText = `left:${o.x*u}px;top:${o.y*u+offY}px;font-size:${o.s*u}px`;
+    box.appendChild(e);
+    setTimeout(() => e.classList.add('on'), i * step);
+    setTimeout(() => e.classList.add('red'), i * step + 700);
+  });
+}
+</script>
+</body>
+</html>
